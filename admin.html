@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CLAW ADMIN — Generador de Códigos</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Mono:wght@400;500&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:    #080a0f;
+  --card:  #111420;
+  --card2: #181c2a;
+  --bdr:   rgba(255,255,255,0.07);
+  --gold:  #f5c842;
+  --gold2: #c97d08;
+  --neon:  #3df5c0;
+  --red:   #f53d3d;
+  --text:  #dde1f0;
+  --muted: rgba(221,225,240,0.35);
+  --r:     12px;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font-family:'Outfit',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+body::before {
+  content:''; position:fixed; inset:0;
+  background:radial-gradient(ellipse at 50% 0%,rgba(245,200,66,.06) 0%,transparent 60%);
+  pointer-events:none; z-index:0;
+}
+.app { position:relative; z-index:1; max-width:750px; margin:0 auto; padding:24px 16px 60px; }
+
+/* header */
+.hdr { text-align:center; padding:28px 0 20px; border-bottom:1px solid var(--bdr); margin-bottom:24px; }
+.hdr h1 { font-family:'Syne',sans-serif; font-size:26px; font-weight:800; color:var(--gold); letter-spacing:-1px; }
+.hdr .sub { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:4px; color:var(--muted); margin-top:6px; text-transform:uppercase; }
+.badge-row { display:flex; gap:8px; justify-content:center; margin-top:10px; flex-wrap:wrap; }
+.badge {
+  padding:4px 12px; border-radius:20px; font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2px;
+}
+.badge.admin { background:rgba(245,61,61,.12); border:1px solid rgba(245,61,61,.3); color:var(--red); }
+.badge.ok    { background:rgba(61,245,192,.1); border:1px solid rgba(61,245,192,.3); color:var(--neon); }
+.badge.warn  { background:rgba(245,200,66,.1); border:1px solid rgba(245,200,66,.3); color:var(--gold); }
+
+/* firebase config warning */
+.config-warn {
+  background:rgba(245,200,66,.07); border:1px solid rgba(245,200,66,.25);
+  border-radius:14px; padding:16px 18px; margin-bottom:20px;
+}
+.config-warn h3 { color:var(--gold); font-family:'Syne',sans-serif; font-size:14px; margin-bottom:6px; }
+.config-warn p  { font-size:12px; color:var(--muted); line-height:1.6; }
+.config-warn code {
+  font-family:'DM Mono',monospace; background:rgba(255,255,255,.06);
+  padding:2px 6px; border-radius:4px; color:var(--neon); font-size:11px;
+}
+
+/* layout */
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+@media(max-width:520px){ .grid{ grid-template-columns:1fr; } }
+
+/* panels */
+.panel {
+  background:var(--card); border:1px solid var(--bdr);
+  border-radius:16px; padding:18px; position:relative; overflow:hidden;
+}
+.panel::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:1px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent); opacity:.3;
+}
+.pt { font-size:9px; letter-spacing:4px; text-transform:uppercase; color:var(--gold); margin-bottom:14px; }
+
+/* form */
+label { font-size:11px; color:var(--muted); display:block; margin-bottom:5px; letter-spacing:1px; }
+input[type=number], input[type=text], select {
+  width:100%; background:rgba(255,255,255,.04); border:1px solid var(--bdr); border-radius:8px;
+  padding:10px 12px; color:var(--text); font-family:'Outfit',sans-serif; font-size:14px;
+  outline:none; transition:border-color .2s; margin-bottom:12px; appearance:none;
+}
+input:focus, select:focus { border-color:rgba(245,200,66,.5); }
+select option { background:#181c2a; }
+.field { margin-bottom:12px; }
+
+/* chips */
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+.chip {
+  padding:6px 14px; border-radius:20px; border:1px solid var(--bdr);
+  background:rgba(255,255,255,.04); color:var(--muted); font-size:12px; font-weight:600;
+  cursor:pointer; transition:all .15s;
+}
+.chip:hover,.chip.on { background:rgba(245,200,66,.15); border-color:rgba(245,200,66,.5); color:var(--gold); }
+
+/* gen button */
+.gen-btn {
+  width:100%; padding:14px;
+  background:linear-gradient(135deg,var(--gold),var(--gold2));
+  border:none; border-radius:var(--r);
+  font-family:'Syne',sans-serif; font-size:16px; font-weight:800;
+  color:#1a0c00; cursor:pointer; transition:all .2s; margin-top:4px;
+  box-shadow:0 4px 20px rgba(245,165,40,.25);
+}
+.gen-btn:hover { box-shadow:0 6px 28px rgba(245,165,40,.4); transform:translateY(-1px); }
+.gen-btn:active { transform:translateY(0) scale(.98); }
+.gen-btn:disabled { opacity:.4; cursor:not-allowed; transform:none !important; }
+
+/* codes table */
+.codes-panel { grid-column:1/-1; background:var(--card); border:1px solid var(--bdr); border-radius:16px; padding:18px; }
+.toolbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:8px; }
+.tb-actions { display:flex; gap:6px; flex-wrap:wrap; }
+.tb-btn {
+  padding:6px 12px; border-radius:8px; border:1px solid var(--bdr);
+  background:rgba(255,255,255,.04); color:var(--muted); font-size:12px; font-weight:600;
+  cursor:pointer; transition:all .15s;
+}
+.tb-btn:hover { background:rgba(255,255,255,.09); color:var(--text); }
+.tb-btn.danger:hover { background:rgba(245,61,61,.15); border-color:rgba(245,61,61,.4); color:var(--red); }
+
+.tbl-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+thead th {
+  text-align:left; padding:8px 10px; font-size:9px; letter-spacing:3px;
+  text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--bdr); font-weight:600;
+}
+tbody tr { border-bottom:1px solid rgba(255,255,255,.03); transition:background .15s; }
+tbody tr:hover { background:rgba(255,255,255,.025); }
+tbody td { padding:10px; vertical-align:middle; }
+
+.code-cell { font-family:'DM Mono',monospace; font-size:14px; font-weight:500; letter-spacing:3px; color:var(--gold); cursor:pointer; }
+.code-cell:hover { opacity:.7; }
+.cr-badge { display:inline-block; padding:3px 10px; border-radius:20px; background:rgba(245,200,66,.1); border:1px solid rgba(245,200,66,.2); color:var(--gold); font-family:'DM Mono',monospace; font-size:11px; }
+.st-badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:10px; font-weight:700; letter-spacing:1px; }
+.st-badge.active { background:rgba(61,245,192,.08); border:1px solid rgba(61,245,192,.25); color:var(--neon); }
+.st-badge.used   { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); color:var(--muted); }
+.dt-cell { color:var(--muted); font-family:'DM Mono',monospace; font-size:10px; }
+
+/* stats */
+.stats-col { display:flex; flex-direction:column; gap:8px; }
+.s-pill { padding:8px 12px; border-radius:10px; background:rgba(255,255,255,.03); border:1px solid var(--bdr); font-size:12px; display:flex; justify-content:space-between; }
+.s-pill span { color:var(--gold); font-weight:700; font-family:'DM Mono',monospace; }
+.s-pill span.cyan { color:var(--neon); }
+.s-pill span.dim  { color:var(--muted); }
+
+/* connection status */
+.conn-bar {
+  display:flex; align-items:center; gap:8px;
+  padding:10px 14px; border-radius:10px; margin-bottom:16px;
+  background:rgba(255,255,255,.03); border:1px solid var(--bdr);
+  font-family:'DM Mono',monospace; font-size:11px;
+}
+.conn-dot { width:8px; height:8px; border-radius:50%; background:var(--muted); flex-shrink:0; }
+.conn-dot.ok   { background:var(--neon); box-shadow:0 0 6px var(--neon); animation:pulse 2s ease infinite; }
+.conn-dot.err  { background:var(--red);  box-shadow:0 0 6px var(--red); }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+
+/* loading spinner */
+.spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.1); border-top-color:var(--gold); border-radius:50%; animation:spin .7s linear infinite; }
+@keyframes spin { to{transform:rotate(360deg)} }
+
+/* empty */
+.empty { text-align:center; padding:32px; color:var(--muted); font-size:13px; }
+.empty .ei { font-size:36px; margin-bottom:10px; }
+
+/* toast */
+.toast {
+  position:fixed; bottom:24px; left:50%;
+  transform:translateX(-50%) translateY(80px);
+  background:var(--card2); border:1px solid rgba(61,245,192,.3);
+  border-radius:10px; padding:10px 20px;
+  font-family:'DM Mono',monospace; font-size:12px; color:var(--neon);
+  z-index:300; transition:transform .35s cubic-bezier(.34,1.56,.64,1); white-space:nowrap;
+}
+.toast.show { transform:translateX(-50%) translateY(0); }
+
+@keyframes rowFlash { 0%{background:rgba(245,200,66,.18)} 100%{background:transparent} }
+.new-row { animation:rowFlash 1.8s ease forwards; }
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<div class="app">
+
+  <div class="hdr">
+    <h1>⚡ CLAW ADMIN</h1>
+    <div class="sub">Generador de Códigos — Firebase Edition</div>
+    <div class="badge-row">
+      <div class="badge admin">🔒 SOLO ADMINISTRADOR</div>
+      <div class="badge ok" id="connBadge">⏳ Conectando…</div>
+    </div>
+  </div>
+
+  <!-- Firebase config reminder -->
+  <div class="config-warn" id="configWarn">
+    <h3>⚙️ Configura Firebase antes de usar</h3>
+    <p>
+      1. Ve a <strong>console.firebase.google.com</strong> → tu proyecto → ⚙️ Configuración del proyecto<br>
+      2. En "Tus apps" copia el objeto <code>firebaseConfig</code><br>
+      3. Pégalo en la sección <code>FIREBASE_CONFIG</code> al inicio del <code>&lt;script&gt;</code> de <strong>ambos archivos</strong><br>
+      4. En Firestore → Reglas, pon: <code>allow read, write: if true;</code> (solo para pruebas)
+    </p>
+  </div>
+
+  <!-- Connection status -->
+  <div class="conn-bar">
+    <div class="conn-dot" id="connDot"></div>
+    <span id="connText">Conectando a Firebase…</span>
+  </div>
+
+  <div class="grid">
+
+    <!-- Generator -->
+    <div class="panel">
+      <div class="pt">🎟️ Generar código</div>
+
+      <div class="field">
+        <label>Créditos a otorgar</label>
+        <div class="chips" id="creditChips">
+          <div class="chip" onclick="selCr(50)">50</div>
+          <div class="chip" onclick="selCr(100)">100</div>
+          <div class="chip" onclick="selCr(200)">200</div>
+          <div class="chip" onclick="selCr(500)">500</div>
+          <div class="chip" onclick="selCr(1000)">1000</div>
+        </div>
+        <input type="number" id="creditAmt" value="100" min="1" max="99999" placeholder="Cantidad personalizada" oninput="syncChips()">
+      </div>
+
+      <div class="field">
+        <label>Cantidad de códigos (máx 50)</label>
+        <input type="number" id="codeCount" value="1" min="1" max="50">
+      </div>
+
+      <div class="field">
+        <label>Prefijo opcional</label>
+        <input type="text" id="codePrefix" placeholder="Ej: VIP, AMIGO, PROMO" maxlength="6"
+               oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')">
+      </div>
+
+      <button class="gen-btn" id="genBtn" onclick="generateCodes()">⚡ GENERAR CÓDIGO(S)</button>
+    </div>
+
+    <!-- Stats -->
+    <div class="panel">
+      <div class="pt">📊 Resumen</div>
+      <div id="statsContent">
+        <div class="empty" style="padding:16px">
+          <div class="ei">📭</div>
+          <div>Sin datos aún</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Codes table -->
+    <div class="codes-panel">
+      <div class="toolbar">
+        <div class="pt" style="margin:0">📋 Códigos en Firebase</div>
+        <div class="tb-actions">
+          <button class="tb-btn" onclick="loadCodes()">🔄 Actualizar</button>
+          <button class="tb-btn" onclick="exportCSV()">⬇️ CSV</button>
+          <button class="tb-btn" onclick="copyActive()">📋 Copiar activos</button>
+          <button class="tb-btn danger" onclick="deleteAll()">🗑️ Borrar todo</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Código <span style="opacity:.5;font-size:8px">(clic → copiar)</span></th>
+              <th>Créditos</th>
+              <th>Estado</th>
+              <th>Creado</th>
+              <th>Canjeado</th>
+            </tr>
+          </thead>
+          <tbody id="codesBody">
+            <tr><td colspan="5"><div class="empty"><div class="ei">🎟️</div><div>Genera tu primer código</div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  getFirestore,
+  collection, doc,
+  setDoc, getDocs, deleteDoc, writeBatch,
+  query, orderBy, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// ╔══════════════════════════════════════════════════╗
+// ║  PEGA AQUÍ TUS CREDENCIALES DE FIREBASE          ║
+// ║  Las mismas que en el archivo del juego          ║
+// ╚══════════════════════════════════════════════════╝
+const firebaseConfig = {
+  apiKey: "AIzaSyAnlqWAqJUFPSZZeHkXeb7hpXzSIYU4utc",
+  authDomain: "payday-99396.firebaseapp.com",
+  projectId: "payday-99396",
+  storageBucket: "payday-99396.firebasestorage.app",
+  messagingSenderId: "37626859795",
+  appId: "1:37626859795:web:269a5e82f3ed85b1b74ae6"
+};
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+let app, db;
+let allCodes = []; // local cache: [{code, credits, used, created, usedAt}]
+
+try {
+  app = initializeApp(FIREBASE_CONFIG);
+  db  = getFirestore(app);
+  setConn('ok', '✅ Conectado a Firebase');
+  document.getElementById('configWarn').style.display = 'none';
+  loadCodes();
+} catch(e) {
+  setConn('err', '❌ Error al conectar — revisa las credenciales');
+  console.error(e);
+}
+
+// ── Connection UI ─────────────────────────────────────────────────────────────
+function setConn(state, text) {
+  const dot  = document.getElementById('connDot');
+  const txt  = document.getElementById('connText');
+  const badge= document.getElementById('connBadge');
+  dot.className  = 'conn-dot ' + state;
+  txt.textContent= text;
+  badge.textContent = state === 'ok' ? '✅ Firebase OK' : '❌ Sin conexión';
+  badge.className   = 'badge ' + (state === 'ok' ? 'ok' : 'admin');
+}
+
+// ── Load codes from Firestore ─────────────────────────────────────────────────
+window.loadCodes = async function() {
+  if(!db) return;
+  document.getElementById('codesBody').innerHTML =
+    '<tr><td colspan="5" style="text-align:center;padding:20px"><span class="spinner"></span></td></tr>';
+  try {
+    const q    = query(collection(db,'codes'), orderBy('created','desc'));
+    const snap = await getDocs(q);
+    allCodes   = snap.docs.map(d => ({ code:d.id, ...d.data() }));
+    renderTable();
+    renderStats();
+  } catch(e) {
+    console.error(e);
+    showToast('⚠️ Error al cargar códigos');
+  }
+};
+
+// ── Generate ──────────────────────────────────────────────────────────────────
+window.generateCodes = async function() {
+  if(!db){ showToast('⚠️ Sin conexión'); return; }
+  const credits = parseInt(document.getElementById('creditAmt').value)||0;
+  const count   = Math.min(50, Math.max(1, parseInt(document.getElementById('codeCount').value)||1));
+  const prefix  = document.getElementById('codePrefix').value.trim();
+  if(credits < 1){ showToast('⚠️ Créditos deben ser ≥ 1'); return; }
+
+  const btn = document.getElementById('genBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Guardando…';
+
+  const batch    = writeBatch(db);
+  const newCodes = [];
+  const existing = new Set(allCodes.map(c=>c.code));
+
+  for(let i=0; i<count; i++){
+    let code, attempts=0;
+    do { code = makeCode(prefix); attempts++; } while(existing.has(code) && attempts<100);
+    existing.add(code);
+    newCodes.push(code);
+    batch.set(doc(db,'codes',code), {
+      credits,
+      used: false,
+      created: serverTimestamp(),
+      usedAt: null
+    });
+  }
+
+  try {
+    await batch.commit();
+    showToast(`✅ ${newCodes.length} código${newCodes.length!==1?'s':''} guardado${newCodes.length!==1?'s':''}`);
+    await loadCodes();
+    // highlight new codes
+    newCodes.forEach(c => {
+      const row = document.querySelector(`tr[data-code="${c}"]`);
+      if(row) row.classList.add('new-row');
+    });
+  } catch(e) {
+    console.error(e);
+    showToast('❌ Error al guardar en Firebase');
+  }
+
+  btn.disabled = false;
+  btn.textContent = '⚡ GENERAR CÓDIGO(S)';
+};
+
+// ── Delete all ────────────────────────────────────────────────────────────────
+window.deleteAll = async function() {
+  if(!db) return;
+  if(!confirm('¿Eliminar TODOS los códigos de Firebase? No se puede deshacer.')) return;
+  const batch = writeBatch(db);
+  allCodes.forEach(c => batch.delete(doc(db,'codes',c.code)));
+  try {
+    await batch.commit();
+    allCodes = [];
+    renderTable(); renderStats();
+    showToast('🗑️ Todos los códigos eliminados');
+  } catch(e) { showToast('❌ Error al eliminar'); }
+};
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function renderTable(highlight=[]) {
+  const body = document.getElementById('codesBody');
+  if(!allCodes.length){
+    body.innerHTML = '<tr><td colspan="5"><div class="empty"><div class="ei">🎟️</div><div>Genera tu primer código</div></div></td></tr>';
+    return;
+  }
+  body.innerHTML = allCodes.map(c => `
+    <tr data-code="${c.code}">
+      <td class="code-cell" onclick="copyCode('${c.code}')">${c.code}</td>
+      <td><span class="cr-badge">🪙 ${c.credits}</span></td>
+      <td><span class="st-badge ${c.used?'used':'active'}">${c.used?'USADO':'ACTIVO'}</span></td>
+      <td class="dt-cell">${fmtTs(c.created)}</td>
+      <td class="dt-cell">${c.usedAt ? fmtTs(c.usedAt) : '—'}</td>
+    </tr>
+  `).join('');
+}
+
+function renderStats() {
+  const total  = allCodes.length;
+  const active = allCodes.filter(c=>!c.used).length;
+  const used   = allCodes.filter(c=>c.used).length;
+  const totCr  = allCodes.reduce((s,c)=>s+c.credits,0);
+  const usedCr = allCodes.filter(c=>c.used).reduce((s,c)=>s+c.credits,0);
+  const actCr  = totCr - usedCr;
+
+  if(!total){
+    document.getElementById('statsContent').innerHTML =
+      '<div class="empty" style="padding:16px"><div class="ei">📭</div><div>Sin datos</div></div>';
+    return;
+  }
+  document.getElementById('statsContent').innerHTML = `
+    <div class="stats-col">
+      <div class="s-pill">Total códigos <span>${total}</span></div>
+      <div class="s-pill">Activos <span class="cyan">${active}</span></div>
+      <div class="s-pill">Usados <span class="dim">${used}</span></div>
+      <div class="s-pill">Créditos totales <span>${totCr}</span></div>
+      <div class="s-pill">Créditos activos <span class="cyan">${actCr}</span></div>
+      <div class="s-pill">Créditos canjeados <span class="dim">${usedCr}</span></div>
+    </div>`;
+}
+
+// ── Utilities ─────────────────────────────────────────────────────────────────
+function makeCode(prefix=''){
+  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s=''; for(let i=0;i<8;i++) s+=chars[Math.floor(Math.random()*chars.length)];
+  return prefix ? `${prefix}-${s.slice(0,4)}-${s.slice(4)}` : `${s.slice(0,4)}-${s.slice(4)}`;
+}
+
+function fmtTs(ts){
+  if(!ts) return '—';
+  const d = ts.toDate ? ts.toDate() : new Date(ts);
+  return d.toLocaleDateString('es-MX',{day:'2-digit',month:'2-digit',year:'2-digit'})
+       + ' ' + d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+}
+
+window.copyCode = function(code){
+  navigator.clipboard.writeText(code).then(()=>showToast('📋 Copiado: '+code));
+};
+
+window.copyActive = function(){
+  const active = allCodes.filter(c=>!c.used).map(c=>c.code);
+  if(!active.length){ showToast('⚠️ No hay activos'); return; }
+  navigator.clipboard.writeText(active.join('\n'))
+    .then(()=>showToast(`📋 ${active.length} código${active.length!==1?'s':''} copiado${active.length!==1?'s':''}`));
+};
+
+window.exportCSV = function(){
+  if(!allCodes.length){ showToast('⚠️ Sin datos'); return; }
+  const rows = [['Código','Créditos','Estado','Creado','Canjeado'],
+    ...allCodes.map(c=>[c.code, c.credits, c.used?'USADO':'ACTIVO', fmtTs(c.created), c.usedAt?fmtTs(c.usedAt):'—'])
+  ];
+  const csv  = rows.
